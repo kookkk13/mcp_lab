@@ -1,0 +1,38 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# MCP config (contains credentials)
+.mcp.json
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Temp files
+nul
+tmp_*
+
+# Large API specs
+nsx_api.json
+
+# Node.js
+node_modules/
+.next/
+out/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo

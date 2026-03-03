@@ -1,0 +1,185 @@
+name: mcp_lab
+
+services:
+  vsphere-mcp-server:
+    build:
+      context: ./mcp/vsphere
+      dockerfile: Dockerfile
+    container_name: vsphere-mcp-server
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./mcp/vsphere/.env
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8000
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  nsx-mcp-server:
+    build:
+      context: ./mcp/nsx
+      dockerfile: Dockerfile
+    container_name: nsx-mcp-server
+    ports:
+      - "8001:8001"
+    env_file:
+      - ./mcp/nsx/.env
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: 8001
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  vsphere-dashboard-api:
+    build:
+      context: ./mcp/vsphere
+      dockerfile: Dockerfile
+    container_name: vsphere-dashboard-api
+    command: ["python", "-m", "vsphere_mcp_server.dashboard"]
+    ports:
+      - "8081:8080"
+    env_file:
+      - ./mcp/vsphere/.env
+    environment:
+      DASHBOARD_HOST: 0.0.0.0
+      DASHBOARD_PORT: 8080
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  vsphere-dashboard-web:
+    build:
+      context: ./apps/vsphere-dashboard
+      dockerfile: Dockerfile
+    container_name: vsphere-dashboard-web
+    expose:
+      - "3000"
+    env_file:
+      - ./infra/postgres/.env
+    environment:
+      VSPHERE_API_URL: http://vsphere-dashboard-api:8080
+      MCP_URL: http://vsphere-mcp-server:8000/mcp
+      DB_HOST: postgres
+      DB_PORT: 5432
+      NODE_ENV: development
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./apps/vsphere-dashboard/src:/app/src
+      - ./apps/vsphere-dashboard/public:/app/public
+      - ./apps/vsphere-dashboard/next.config.ts:/app/next.config.ts
+      - ./apps/vsphere-dashboard/tsconfig.json:/app/tsconfig.json
+      - ./apps/vsphere-dashboard/postcss.config.mjs:/app/postcss.config.mjs
+      - /app/.next
+    command: ["npm", "run", "dev", "--", "-H", "0.0.0.0", "-p", "3000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      - vsphere-dashboard-api
+      - vsphere-mcp-server
+      - postgres
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  nsx-dashboard-api:
+    build:
+      context: ./mcp/nsx
+      dockerfile: Dockerfile
+    container_name: nsx-dashboard-api
+    command: ["python", "-m", "nsx_mcp_server.dashboard"]
+    ports:
+      - "8082:8080"
+    env_file:
+      - ./mcp/nsx/.env
+    environment:
+      DASHBOARD_HOST: 0.0.0.0
+      DASHBOARD_PORT: 8080
+    depends_on:
+      - nsx-mcp-server
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  nsx-dashboard-web:
+    build:
+      context: ./apps/nsx-dashboard
+      dockerfile: Dockerfile
+    container_name: nsx-dashboard-web
+    expose:
+      - "3001"
+    environment:
+      NSX_API_URL: http://nsx-dashboard-api:8080
+      NSX_MCP_URL: http://nsx-mcp-server:8001/mcp
+      NEXT_PUBLIC_BASE_PATH: "/nsx"
+      NODE_ENV: development
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./apps/nsx-dashboard/src:/app/src
+      - ./apps/nsx-dashboard/public:/app/public
+      - ./apps/nsx-dashboard/next.config.ts:/app/next.config.ts
+      - ./apps/nsx-dashboard/tsconfig.json:/app/tsconfig.json
+      - ./apps/nsx-dashboard/postcss.config.mjs:/app/postcss.config.mjs
+      - /app/.next
+    command: ["npm", "run", "dev", "--", "-H", "0.0.0.0", "-p", "3001"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3001/nsx || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      - nsx-dashboard-api
+      - nsx-mcp-server
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  dashboard-gateway:
+    image: nginx:1.27-alpine
+    container_name: dashboard-gateway
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./infra/nginx/dashboard-gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      vsphere-dashboard-web:
+        condition: service_healthy
+      nsx-dashboard-web:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: unless-stopped
+    env_file:
+      - ./infra/postgres/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mcp-network
+
+volumes:
+  postgres_data:
+    external: true
+    name: postgres_postgres_data
+
+networks:
+  mcp-network:
+    driver: bridge

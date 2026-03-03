@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+:root {
+  --bg-page: #f5f6fa;
+  --bg-shell: #edeef3;
+  --card: #ffffff;
+  --card-strong: #f7f8fb;
+  --line: #e2e4ec;
+  --text: #1a1d26;
+  --text-muted: #6b7280;
+  --brand: #2d5be3;
+  --brand-alt: #4f46e5;
+  --brand-soft: #eef2ff;
+  --warning: #d97706;
+  --success: #059669;
+  --danger: #dc2626;
+  --sidebar-bg: #111827;
+  --sidebar-text: #e5e7eb;
+  --sidebar-muted: #9ca3af;
+  --sidebar-active: rgba(255, 255, 255, 0.08);
+  --sidebar-hover: rgba(255, 255, 255, 0.05);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+@theme inline {
+  --color-background: var(--bg-page);
+  --color-foreground: var(--text);
+  --font-sans: var(--font-plus-jakarta-sans);
+  --font-mono: var(--font-space-grotesk);
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg-page);
+  color: var(--text);
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-elevated {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
